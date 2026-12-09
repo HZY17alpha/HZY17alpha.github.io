@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>曲柄滑块机构运动学交互实验</title>
+<style>
+:root{color-scheme:light;--ink:#172b43;--muted:#586b80;--blue:#176b9b;
+ --orange:#dc702b;--line:#dce5ed;--bg:#f2f6fa;--card:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+ font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}button,select{cursor:pointer}
+button{border:1px solid var(--line);border-radius:8px;padding:9px 15px;
+ background:white;color:var(--ink)}button:hover{background:#eaf3f9}
+button.primary{background:var(--blue);color:white;border-color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{
+ outline:3px solid #efad68;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.3}h2{font-size:18px}
+h3{font-size:16px}header{max-width:1500px;margin:auto;padding:28px 24px 20px}
+header p{color:var(--muted);margin-top:9px}.tag{font-size:14px;color:var(--blue);
+ font-weight:700;letter-spacing:.08em;margin-bottom:8px}
+main{max-width:1500px;margin:auto;padding:0 24px 28px;display:grid;gap:18px;
+ grid-template-columns:280px minmax(320px,1fr) minmax(340px,1fr);
+ grid-template-areas:"controls motion charts" "controls analysis analysis"}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;
+ padding:19px;min-width:0}.controls{grid-area:controls}.motion{grid-area:motion}
+.charts{grid-area:charts}.analysis{grid-area:analysis}.subtle{color:var(--muted);
+ font-size:14px}.panel h2{margin-bottom:14px}.field{margin-bottom:13px}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
+input[type=number],select{width:100%;padding:8px 10px;border:1px solid #b9c9d8;
+ border-radius:7px;background:#fff;color:var(--ink)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
+ #586b80 50%),linear-gradient(135deg,#586b80 50%,transparent 50%);
+ background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;
+ background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;
+ gap:9px;flex-wrap:wrap}.controls .actions button{flex:1}.note{margin-top:13px;
+ font-size:14px;color:var(--muted)}#message{margin:12px 0;min-height:44px;
+ font-size:14px;color:var(--muted)}#message.error{color:#a43224}
+.stage{height:340px;background:#f9fbfd;border:1px solid var(--line);
+ border-radius:9px;overflow:hidden}.stage canvas{width:100%;height:100%;display:block}
+.playback{display:flex;align-items:center;gap:9px;margin-top:13px;flex-wrap:wrap}
+.playback select{width:91px}.timeline{width:100%;accent-color:var(--blue);
+ margin:13px 0 5px}.readouts{display:grid;grid-template-columns:repeat(3,1fr);
+ gap:8px;margin-top:13px}.readouts div{padding:10px;background:#f1f6fa;
+ border-radius:7px}.readouts strong{display:block;font-size:17px}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--muted);margin-bottom:4px}
+.legend span::before{content:"";display:inline-block;width:23px;
+ border-top:3px solid var(--blue);margin-right:6px;vertical-align:middle}
+.legend .reference::before{border-color:var(--orange);border-top-style:dashed}
+.plot{margin-top:11px}.plot h3{margin-bottom:1px}.plot canvas{
+ display:block;width:100%;height:140px;touch-action:pan-y}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.stats div{padding:12px 0;border-top:2px solid var(--line)}
+.stats strong{display:block;font-size:21px}.stats span{font-size:14px;color:var(--muted)}
+#analysisText p{margin-top:10px}table{border-collapse:collapse;width:100%;
+ margin-top:16px;font-size:14px}th,td{padding:9px;border:1px solid var(--line);
+ text-align:right}th:first-child,td:first-child{text-align:left}th{background:#edf4f9}
+.scroll-table{overflow:auto}details{margin-top:16px;border-top:1px solid var(--line);
+ padding-top:12px}summary{cursor:pointer;font-weight:600}.formula{margin:9px 0;
+ font-family:Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
+footer{max-width:1500px;margin:auto;padding:0 24px 24px;font-size:14px;
+ color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:1150px){main{grid-template-columns:260px minmax(0,1fr);
+ grid-template-areas:"controls motion" "controls charts" "analysis analysis"}
+ .plot canvas{height:155px}}
+@media(max-width:700px){header{padding:22px 16px 17px}main{padding:0 16px 20px;
+ grid-template-columns:minmax(0,1fr);grid-template-areas:"controls" "motion"
+ "charts" "analysis"}.panel{padding:16px}.stage{height:285px}
+ .stats{grid-template-columns:1fr 1fr}.readouts strong{font-size:15px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="tag">理论力学 · AI 辅助运动学</div>
+ <h1>曲柄滑块机构运动学交互实验</h1>
+ <p>调整杆长与驱动参数，联动观察机构动画、滑块运动曲线及参数影响。</p>
+</header>
+<main>
+<aside class="panel controls" aria-labelledby="controlTitle">
+ <h2 id="controlTitle">机构运动控制参数</h2>
+ <div class="field"><label for="preset">预设工况</label>
+  <select id="preset"><option value="0">工况一：1 m / 2 m / π rad/s</option>
+   <option value="1">工况二：1 m / 2 m / 2π rad/s</option>
+   <option value="2">工况三：1 m / 1.05 m / π rad/s</option>
+   <option value="custom">自定义参数</option></select></div>
+ <form id="parameters">
+  <div class="two"><div class="field"><label for="l1">曲柄 l₁ / m</label>
+   <input id="l1" type="number" min="0.01" max="20" step="0.01" value="1" required></div>
+   <div class="field"><label for="l2">连杆 l₂ / m</label>
+   <input id="l2" type="number" min="0.01" max="20" step="0.01" value="2" required></div></div>
+  <div class="field"><label for="omega">驱动角速度 ω / (rad/s)</label>
+   <input id="omega" type="number" min="-30" max="30" step="any" value="3.141592653589793" required></div>
+  <div class="field"><label for="phase">初始曲柄角 φ₁₀ / °</label>
+   <input id="phase" type="number" min="-3600" max="3600" step="any" value="0" required></div>
+  <div class="two"><div class="field"><label for="duration">仿真时长 / s</label>
+   <input id="duration" type="number" min="0.1" max="30" step="any" value="5" required></div>
+   <div class="field"><label for="dt">采样步长 / s</label>
+   <input id="dt" type="number" min="0.005" max="0.2" step="any" value="0.05" required></div></div>
+  <div class="actions"><button class="primary" type="submit">更新计算</button>
+   <button id="reset" type="button">恢复默认</button></div>
+ </form>
+ <div id="message" role="status" aria-live="polite"></div>
+ <div class="field"><label for="comparison">曲线对比</label>
+  <select id="comparison"><option value="none">不叠加工况</option>
+   <option value="0">叠加工况一</option><option value="1">叠加工况二</option>
+   <option value="2">叠加工况三</option></select></div>
+ <button id="download" type="button">导出当前工况 CSV</button>
+ <p class="note">取滑块在右侧的装配分支，需满足 l₂ &gt; l₁。
+  初始连杆角和滑块位置由几何约束自动确定。负角速度表示反向转动。</p>
+ <p id="initial" class="note"></p>
+</aside>
+<section class="panel motion" aria-labelledby="motionTitle">
+ <h2 id="motionTitle">机构动画展示</h2>
+ <div class="stage"><canvas id="mechanism" aria-label="曲柄滑块机构动画">
+  浏览器需要支持 Canvas 才能显示机构动画。</canvas></div>
+ <div class="playback"><button id="play" class="primary" type="button">播放</button>
+  <button id="restart" type="button">回到起点</button>
+  <label for="speed">播放速度</label><select id="speed">
+   <option value="0.25">0.25 倍</option><option value="0.5">0.5 倍</option>
+   <option value="1" selected>1 倍</option><option value="2">2 倍</option></select></div>
+ <label for="time" class="note">时间游标 <span id="clock">0.00 / 5.00 s</span></label>
+ <input id="time" class="timeline" type="range" min="0" max="5" step="0.001" value="0">
+ <p class="subtle">拖动时间滑块或点击曲线，可同步查看指定时刻的机构状态。</p>
+ <div class="readouts"><div><span class="subtle">位移 x₃ / m</span>
+  <strong id="positionNow">—</strong></div><div><span class="subtle">速度 / (m/s)</span>
+  <strong id="velocityNow">—</strong></div><div><span class="subtle">加速度 / (m/s²)</span>
+  <strong id="accelerationNow">—</strong></div></div>
+</section>
+<section class="panel charts" aria-labelledby="chartsTitle">
+ <h2 id="chartsTitle">运动量时变曲线</h2>
+ <div class="legend"><span>当前工况</span>
+  <span class="reference" id="referenceLegend" hidden>对比工况</span></div>
+ <div class="plot"><h3>滑块位移 x₃ / m</h3><canvas id="xPlot" aria-label="位移时间曲线"></canvas></div>
+ <div class="plot"><h3>滑块速度 v₃ / (m/s)</h3><canvas id="vPlot" aria-label="速度时间曲线"></canvas></div>
+ <div class="plot"><h3>滑块加速度 a₃ / (m/s²)</h3><canvas id="aPlot" aria-label="加速度时间曲线"></canvas></div>
+</section>
+<section class="panel analysis" aria-labelledby="analysisTitle">
+ <h2 id="analysisTitle">结果分析</h2>
+ <div id="statistics" class="stats"></div><div id="analysisText"></div>
+ <div class="scroll-table"><table aria-label="本时段采样结果范围">
+  <thead><tr><th>本时段采样结果</th><th>最小值</th><th>最大值</th><th>最大绝对值</th></tr></thead>
+  <tbody id="ranges"></tbody></table></div>
+ <details><summary>模型与运动学公式</summary>
+  <p class="note">φ₁ = φ₁₀ + ωt，φ₂ 为从曲柄端点 A 指向滑块 B 的绝对角，逆时针为正。</p>
+  <div class="formula">D = √(l₂² − l₁² sin²φ₁)，x₃ = l₁ cosφ₁ + D</div>
+  <div class="formula">v₃ = ω[−l₁ sinφ₁ − l₁² sinφ₁ cosφ₁ / D]</div>
+  <div class="formula">a₃ = ω²[−l₁ cosφ₁ − l₁²(cos²φ₁ − sin²φ₁) / D
+   − l₁⁴ sin²φ₁ cos²φ₁ / D³]</div>
+  <p class="note">采用与前一作业约束模型一致的右侧分支解析解，直接计算导数，避免数值差分噪声。
+   动画按连续时间求值；曲线按指定步长采样，最后不足一步时额外保留终点。</p>
+ </details>
+</section>
+</main>
+<footer>单文件 HTML，全部计算在浏览器本地完成，无需安装插件或加载外部库。</footer>
+<script>
+"use strict";
+// 数值模型：SI 单位，角度在计算时统一使用弧度。
+const PRESETS = [
+ { l1: 1, l2: 2, omega: Math.PI },
+ { l1: 1, l2: 2, omega: 2 * Math.PI },
+ { l1: 1, l2: 1.05, omega: Math.PI }
+];
+function stateAt(t, p) {
+ const theta = p.phase + p.omega * t;
+ const s = Math.sin(theta), c = Math.cos(theta);
+ const D = Math.sqrt(p.l2 * p.l2 - p.l1 * p.l1 * s * s);
+ const x = p.l1 * c + D;
+ const v = p.omega * (-p.l1 * s - p.l1 ** 2 * s * c / D);
+ const a = p.omega ** 2 * (-p.l1 * c
+  - p.l1 ** 2 * (c * c - s * s) / D
+  - p.l1 ** 4 * s * s * c * c / D ** 3);
+ return { t, theta, phi2: -Math.asin(p.l1 * s / p.l2), x, v, a, D };
+}
+function validate(p) {
+ if (Object.values(p).some(v => !Number.isFinite(v))) return "所有参数必须填写有限数值。";
+ if (p.l1 < 0.01 || p.l2 > 20 || p.l1 > 20) return "杆长应在 0.01～20 m 内。";
+ if (p.l2 <= p.l1) return "需满足 l₂ > l₁；等长或更短的连杆不能采用本页的完整转动模型。";
+ if (p.l2 - p.l1 < 0.0001 * p.l1) return "两杆过于接近等长，请使 l₂ 至少比 l₁ 大 0.01%。";
+ if (Math.abs(p.omega) > 30) return "角速度绝对值应不超过 30 rad/s。";
+ if (Math.abs(p.phase) > 20 * Math.PI + 1e-10) return "初始曲柄角应在 ±3600° 内。";
+ if (p.duration < 0.1 || p.duration > 30) return "仿真时长应在 0.1～30 s 内。";
+ if (p.dt < 0.005 || p.dt > 0.2) return "采样步长应在 0.005～0.2 s 内。";
+ return "";
+}
+function sample(p) {
+ const rows = [], n = Math.floor(p.duration / p.dt + 1e-9);
+ for (let i = 0; i <= n; i++) rows.push(stateAt(Math.min(i * p.dt, p.duration), p));
+ if (rows.at(-1).t < p.duration - 1e-9) rows.push(stateAt(p.duration, p));
+ return rows;
+}
+function range(rows, key) {
+ let min = Infinity, max = -Infinity;
+ for (const row of rows) { min = Math.min(min, row[key]); max = Math.max(max, row[key]); }
+ return { min, max, absolute: Math.max(Math.abs(min), Math.abs(max)) };
+}
+function fullCycle(p) {
+ const rows = [];
+ for (let i = 0; i <= 12000; i++) {
+  const q = { ...p, phase: 2 * Math.PI * i / 12000 };
+  rows.push(stateAt(0, q));
+ }
+ return { v: range(rows, "v"), a: range(rows, "a") };
+}
+function period(p) { return p.omega === 0 ? Infinity : 2 * Math.PI / Math.abs(p.omega); }
+// 界面：所有数据与画面由同一个参数对象驱动。
+const $ = id => document.getElementById(id);
+const BLUE = "#176b9b", ORANGE = "#dc702b";
+const inputIds = ["l1", "l2", "omega", "phase", "duration", "dt"];
+let P, rows = [], reference = null, referenceRows = [], currentTime = 0;
+let playing = false, lastFrame = 0, lastPaint = 0;
+function fmt(n, digits = 4) {
+ if (!Number.isFinite(n)) return "静止";
+ return (Math.abs(n) < 1e-10 ? 0 : n).toFixed(digits);
+}
+function readParameters() {
+ const p = Object.fromEntries(inputIds.map(id => [id, Number($(id).value)]));
+ p.phase *= Math.PI / 180; return p;
+}
+function setMessage(text, error = false) {
+ $("message").textContent = text; $("message").classList.toggle("error", error);
+}
+function stop() { playing = false; $("play").textContent = "播放"; }
+function updateReference() {
+ const index = $("comparison").value;
+ reference = index === "none" ? null : { ...P, ...PRESETS[Number(index)], phase: 0 };
+ referenceRows = reference ? sample(reference) : [];
+ $("referenceLegend").hidden = !reference;
+ $("referenceLegend").textContent = reference ? `对比工况${["一","二","三"][index]}` : "对比工况";
+}
+function calculate() {
+ const next = readParameters(), error = validate(next);
+ if (error) { setMessage(`未更新：${error}`, true); return; }
+ stop(); P = next; rows = sample(P); currentTime = 0; updateReference();
+ $("time").max = String(P.duration); $("time").value = "0";
+ const start = stateAt(0, P);
+ $("initial").textContent = `初始位形：φ₂₀ = ${fmt(start.phi2 * 180 / Math.PI, 2)}°，`
+  + `x₃₀ = ${fmt(start.x)} m。`;
+ const coarse = Math.abs(P.omega) * P.dt > 0.35;
+ setMessage(`已计算 ${rows.length} 个时刻。` + (coarse ? "当前采样较稀，建议减小步长观察峰值。" : ""));
+ renderAnalysis(); paint();
+}
+function applyPreset(index) {
+ const p = PRESETS[index]; $("preset").value = String(index);
+ for (const id of ["l1", "l2", "omega"]) $(id).value = String(p[id]);
+ $("phase").value = "0"; $("duration").value = "5"; $("dt").value = "0.05";
+ calculate();
+}
+function renderAnalysis() {
+ const T = period(P), cycle = fullCycle(P);
+ const dmin = Math.sqrt(P.l2 ** 2 - P.l1 ** 2), ratio = P.l1 / P.l2;
+ const stats = [["基本周期", Number.isFinite(T) ? `${fmt(T, 3)} s` : "静止"],
+  ["整圈几何行程", `${fmt(2 * P.l1, 3)} m`],
+  ["速度峰值估计", `${fmt(cycle.v.absolute, 3)} m/s`],
+  ["最大绝对加速度估计", `${fmt(cycle.a.absolute, 3)} m/s²`]];
+ $("statistics").innerHTML = stats.map(([label, value]) =>
+  `<div><span>${label}</span><strong>${value}</strong></div>`).join("");
+ const paragraphs = [];
+ paragraphs.push(P.omega === 0 ? "角速度为零，机构保持初始位形，速度和加速度均为零。"
+  : `在本时段内，曲柄转过 ${fmt(Math.abs(P.omega) * P.duration / (2 * Math.PI), 2)} 圈。`
+  + "位移、速度和加速度完整波形的基本周期相同。几何尺寸不变时，速度与 |ω| 成正比，"
+  + "加速度与 ω² 成正比；角速度符号改变会使转动方向反向。");
+ paragraphs.push(`杆长比 l₁/l₂ = ${fmt(ratio)}，最小水平投影 Dmin = ${fmt(dmin)} m。`
+  + (ratio > 0.85 ? "连杆与曲柄长度接近，加速度会出现较窄的尖峰，采样峰值可能低估连续峰值。"
+   : "连杆较长，波形相对平滑，但仍含有几何非线性造成的高次谐波。"));
+ paragraphs.push(`本工况整圈两死点为 ${fmt(P.l2 - P.l1)} m 和 ${fmt(P.l2 + P.l1)} m。`
+  + "下表给出所选时段的采样范围；峰值卡片采用整周期 12001 个相位点加密估计，"
+  + "二者统计范围不同，不能把采样峰值直接当作连续精确峰值。");
+ if (reference) {
+  const ref = fullCycle(reference), rt = period(reference);
+  let text = `对比工况的周期为 ${fmt(rt, 3)} s，速度峰值约 ${fmt(ref.v.absolute, 3)} m/s，`
+   + `最大绝对加速度约 ${fmt(ref.a.absolute, 3)} m/s²。`;
+  if (P.l1 === reference.l1 && P.l2 === reference.l2 && reference.omega !== 0) {
+   const k = Math.abs(P.omega / reference.omega);
+   text += `两者几何尺寸相同：同转角处速度幅值比为 ${fmt(k, 2)}，加速度幅值比为 ${fmt(k*k, 2)}。`;
+  } else text += "两者几何尺寸不同，行程、波形与峰值均需分别比较。";
+  paragraphs.push(text);
+ }
+ $("analysisText").innerHTML = paragraphs.map(text => `<p>${text}</p>`).join("");
+ $("ranges").innerHTML = [["位移 / m","x"],["速度 / (m/s)","v"],
+  ["加速度 / (m/s²)","a"]].map(([label,key]) => {
+   const r = range(rows,key);
+   return `<tr><td>${label}</td><td>${fmt(r.min)}</td><td>${fmt(r.max)}</td>`
+    + `<td>${fmt(r.absolute)}</td></tr>`;
+  }).join("");
+}
+function context(id) {
+ const canvas = $(id), rect = canvas.getBoundingClientRect();
+ const dpr = Math.min(window.devicePixelRatio || 1, 2);
+ const w = Math.round(rect.width), h = Math.round(rect.height);
+ if (canvas.width !== Math.round(w*dpr) || canvas.height !== Math.round(h*dpr)) {
+  canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
+ }
+ const g = canvas.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0);
+ g.clearRect(0,0,w,h); return { g, w, h };
+}
+function line(g, a, b, color, width = 1) {
+ g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+ g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke();
+}
+function mathLabel(g, letter, sub, x, y) {
+ g.fillStyle = "#20344b"; g.font = "italic 16px Georgia"; g.fillText(letter,x,y);
+ const width = g.measureText(letter).width;
+ g.font = "11px Georgia"; g.fillText(sub,x+width,y+4);
+}
+function drawMechanism(s) {
+ const { g,w,h } = context("mechanism");
+ const xmin = -1.3*P.l1, xmax = P.l1+P.l2+0.45*P.l1;
+ const scale = Math.min((w-50)/(xmax-xmin),(h-65)/(2.7*P.l1));
+ const ox = (w-scale*(xmax-xmin))/2-scale*xmin, oy = h/2+8;
+ const point = (x,y) => [ox+x*scale,oy-y*scale];
+ const O = point(0,0), A = point(P.l1*Math.cos(s.theta),P.l1*Math.sin(s.theta));
+ const B = point(s.x,0), size = Math.max(12,0.19*P.l1*scale);
+ g.setLineDash([4,5]); g.strokeStyle = "#cbd8e4"; g.lineWidth = 1;
+ g.beginPath(); g.arc(ox,oy,P.l1*scale,0,2*Math.PI); g.stroke(); g.setLineDash([]);
+ line(g,point(xmin,0),point(xmax,0),"#aabac9",2);
+ g.fillStyle = "#d4e7dc"; g.fillRect(B[0]-size,B[1]-size/2,2*size,size);
+ line(g,O,A,BLUE,8); line(g,A,B,ORANGE,8);
+ for (const p of [O,A,B]) {
+  g.beginPath(); g.arc(p[0],p[1],4.5,0,Math.PI*2);
+  g.fillStyle = "white"; g.fill(); g.strokeStyle = "#20344b"; g.lineWidth=1.5; g.stroke();
+ }
+ g.fillStyle = "#20344b"; g.font = "14px system-ui";
+ g.fillText("O",O[0]-18,O[1]+22); g.fillText("A",A[0]-8,A[1]-15);
+ g.fillText("B",B[0]+10,B[1]-15);
+ mathLabel(g,"B","1",(O[0]+A[0])/2-20,(O[1]+A[1])/2-10);
+ mathLabel(g,"B","2",(A[0]+B[0])/2,(A[1]+B[1])/2-12);
+ mathLabel(g,"B","3",B[0]-8,B[1]+size/2+23);
+ g.fillStyle = "#586b80"; g.font = "13px system-ui";
+ g.fillText(`φ₁ = ${fmt(s.theta*180/Math.PI,1)}°`,14,23);
+ g.fillText(`φ₂ = ${fmt(s.phi2*180/Math.PI,1)}°`,14,44);
+ g.fillText("坐标单位：m",w-104,h-13);
+}
+function drawPlot(id, key, s) {
+ const { g,w,h } = context(id), left=58, right=w-13, top=9, bottom=h-26;
+ let r=range(rows,key), min=r.min, max=r.max;
+ if (reference) { r=range(referenceRows,key); min=Math.min(min,r.min); max=Math.max(max,r.max); }
+ const pad=(max-min)*0.12 || Math.max(Math.abs(max)*0.1,1);
+ min-=pad; max+=pad;
+ const X=t=>left+(right-left)*t/P.duration;
+ const Y=v=>bottom-(bottom-top)*(v-min)/(max-min);
+ g.font="12px system-ui"; g.fillStyle="#586b80";
+ for(let i=0;i<=4;i++) {
+  const y=top+(bottom-top)*i/4, value=max-(max-min)*i/4;
+  line(g,[left,y],[right,y],"#e2eaf1");
+  g.textAlign="right"; g.fillText(Math.abs(value)>=1000?value.toExponential(1):value.toFixed(2),left-6,y+4);
+ }
+ for(let i=0;i<=5;i++) {
+  const x=left+(right-left)*i/5;
+  line(g,[x,top],[x,bottom],"#e8eef4");
+  g.textAlign="center"; g.fillText(fmt(P.duration*i/5,1),x,h-9);
+ }
+ g.textAlign="right"; g.fillText("t / s",right,top+12);
+ function curve(data,color,dashed) {
+  g.save(); g.beginPath(); g.rect(left,top,right-left,bottom-top); g.clip();
+  g.strokeStyle=color; g.lineWidth=1.8; g.setLineDash(dashed?[6,4]:[]); g.beginPath();
+  data.forEach((r,i)=>i?g.lineTo(X(r.t),Y(r[key])):g.moveTo(X(r.t),Y(r[key])));
+  g.stroke(); g.restore();
+ }
+ if(reference) curve(referenceRows,ORANGE,true);
+ curve(rows,BLUE,false); g.setLineDash([3,3]);
+ line(g,[X(currentTime),top],[X(currentTime),bottom],"#67798a"); g.setLineDash([]);
+ g.fillStyle=BLUE; g.beginPath(); g.arc(X(currentTime),Y(s[key]),3.5,0,2*Math.PI); g.fill();
+}
+function paint() {
+ if(!P) return;
+ const s=stateAt(currentTime,P); drawMechanism(s);
+ drawPlot("xPlot","x",s); drawPlot("vPlot","v",s); drawPlot("aPlot","a",s);
+ $("positionNow").textContent=fmt(s.x); $("velocityNow").textContent=fmt(s.v);
+ $("accelerationNow").textContent=fmt(s.a);
+ $("clock").textContent=`${fmt(currentTime,2)} / ${fmt(P.duration,2)} s`;
+ $("time").value=String(currentTime);
+}
+function tick(stamp) {
+ if(playing) {
+  currentTime=Math.min(P.duration,currentTime+(stamp-lastFrame)/1000*Number($("speed").value));
+  if(stamp-lastPaint>30 || currentTime===P.duration) {paint();lastPaint=stamp;}
+  if(currentTime>=P.duration) stop();
+ }
+ lastFrame=stamp; requestAnimationFrame(tick);
+}
+$("parameters").addEventListener("submit",event=>{event.preventDefault();calculate();});
+for(const id of inputIds) $(id).addEventListener("input",()=>{
+ $("preset").value="custom";setMessage("参数已修改，请点击更新计算。");
+});
+$("preset").addEventListener("change",()=>{
+ if($("preset").value!=="custom") applyPreset(Number($("preset").value));
+});
+$("reset").addEventListener("click",()=>{
+ $("comparison").value="none";$("speed").value="1";applyPreset(0);
+});
+$("comparison").addEventListener("change",()=>{updateReference();renderAnalysis();paint();});
+$("play").addEventListener("click",()=>{
+ if(playing) {stop();return;}
+ if(currentTime>=P.duration) currentTime=0;
+ playing=true;lastFrame=performance.now();$("play").textContent="暂停";
+});
+$("restart").addEventListener("click",()=>{stop();currentTime=0;paint();});
+$("time").addEventListener("input",()=>{stop();currentTime=Number($("time").value);paint();});
+for(const id of ["xPlot","vPlot","aPlot"]) $(id).addEventListener("click",event=>{
+ const box=$(id).getBoundingClientRect();stop();
+ const f=(event.clientX-box.left-58)/(box.width-71);
+ currentTime=P.duration*Math.max(0,Math.min(1,f));paint();
+});
+$("download").addEventListener("click",()=>{
+ const header="时间/s,曲柄角/rad,连杆角/rad,滑块位移/m,滑块速度/(m/s),滑块加速度/(m/s²)";
+ const csv="\uFEFF"+header+"\r\n"+rows.map(s=>
+  [s.t,s.theta,s.phi2,s.x,s.v,s.a].map(v=>v.toPrecision(15)).join(",")).join("\r\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="曲柄滑块运动学数据.csv";
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+window.addEventListener("resize",paint);
+document.addEventListener("visibilitychange",()=>{if(document.hidden) stop();});
+applyPreset(0);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
